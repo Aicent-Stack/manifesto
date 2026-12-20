@@ -1,0 +1,418 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rfc version="3" docName="draft-li-rttp-iqa-addressing-00"
+     category="info" submissionType="independent" ipr="trust200902">
+  <front>
+    <title abbrev="rttp and iqa URI Schemes">The rttp and iqa URI Schemes: Derived-Address Intent and Attestation Addressing</title>
+    <author fullname="ShaoBao Li" initials="S.">
+      <organization>RTTP &amp; IQA Organization</organization>
+      <address>
+        <email>lee@iqa.org</email>
+      </address>
+    </author>
+    <date year="2026" month="September" day="24"/>
+    <area>Applications and Real-Time</area>
+    <workgroup>Independent Submission</workgroup>
+    <keyword>rttp</keyword>
+    <keyword>iqa</keyword>
+    <keyword>URI scheme</keyword>
+    <keyword>attestation</keyword>
+    <keyword>intent addressing</keyword>
+    <abstract>
+      <t>This document specifies two companion URI schemes built on one shared addressing model, in which the address of a subject is derived by computation from the authority and no lookup service, registry, or name-resolution system is consulted when the URI is used.  The &quot;rttp&quot; scheme names a claim of intent directed at an identified subject; the &quot;iqa&quot; scheme names the attestation standing of an identified subject, as reported by one of three named organs, and carries no proof and no credential.  The two are deliberately paired: intent addressing carries what is claimed, attestation carries whether the claimant is verified.</t>
+      <t>Both schemes parse fail-closed, and the document states the requirements a client MUST satisfy when it handles such URIs, to avoid the failure modes that short, user-embeddable strings invite: using the authority as a navigation target (open redirect), using a registered handler as a general-purpose launcher, and, for &quot;iqa&quot;, a parse that looks like a certification.</t>
+      <t>This document is not an Internet Standard.  It is an Informational specification of two experimental addressing schemes, published for the public record.</t>
+    </abstract>
+    <note title="Disclaimer"><t>This document is not on the Internet Standards Track.  It is not a standard, does not propose a standard, and acquires no standardisation status from publication.  The two URI schemes it defines are experimental addressing schemes.  As IANA URI schemes, &quot;rttp&quot; holds CRI scheme number 27 and &quot;iqa&quot; is in expert review. The registration status of both schemes is recorded in Section 9.</t></note>
+  </front>
+  <middle>
+  <section anchor="sect-1" title="Introduction">
+      <t>Most URI schemes name a location: the authority identifies a host to be contacted.  This document specifies two schemes that name something else.  The &quot;rttp&quot; scheme names a claim of intent directed at an identified subject.  The &quot;iqa&quot; scheme names the attestation standing of an identified subject, as reported by a named organ. In both cases, what a client does with what the URI names is defined by the scheme; where the subject might be reached is not part of the URI and is not resolved through any lookup service.</t>
+      <t>The two schemes share one addressing model and are deliberately paired: intent addressing carries what is claimed, attestation carries whether the claimant is verified.  Implementations and deployments should treat them as one model rather than as two unrelated namespaces.</t>
+      <t>Four properties follow from the shared model and are normative in this document:</t>
+      <ul>
+        <li>the address is <strong>derived by computation</strong> from the authority (Sections 4.4 and 5.1, and <xref target="IQA-SPEC"/>);</li>
+        <li>there is <strong>no lookup</strong>: no DNS, no registry query, no fetch (Sections 4.5 and 5.5);</li>
+        <li>the URI is a <strong>claim, not a proof</strong> (Sections 5.2 and 6);</li>
+        <li>both schemes fail closed: non-conforming input is rejected, never repaired (Sections 4 and 5).</li>
+      </ul>
+      <t><strong>Naming note.</strong>  IQA denotes <strong>Identity</strong> Quality Assurance.  It is not affiliated with the <strong>Institute</strong> of Quality Assurance (which became the Chartered Quality Institute in 2007), nor is it the computer-vision field of <strong>Image</strong> Quality Assessment.  RTTP denotes <strong>Resonant Time Transfer Protocol</strong>.  It is not RTP: what it names is a claim, not a session or a data stream.</t>
+    </section>
+  <section anchor="sect-2" title="Conventions and Terminology">
+      <t>The key words &quot;MUST&quot;, &quot;MUST NOT&quot;, &quot;REQUIRED&quot;, &quot;SHALL&quot;, &quot;SHALL NOT&quot;, &quot;SHOULD&quot;, &quot;SHOULD NOT&quot;, &quot;RECOMMENDED&quot;, &quot;NOT RECOMMENDED&quot;, &quot;MAY&quot;, and &quot;OPTIONAL&quot; in this document are to be interpreted as described in BCP 14 <xref target="RFC2119"/> <xref target="RFC8174"/> when, and only when, they appear in all capitals, as shown here.</t>
+      <t>This document uses the ABNF notation of <xref target="RFC5234"/> and the URI syntax of <xref target="RFC3986"/>.</t>
+      <t>Terminology:</t>
+      <dl>
+        <dt>authority</dt>
+        <dd>The three-segment component of either scheme: &lt;intent&gt;.&lt;pillar&gt;.&lt;root&gt; for &quot;rttp&quot; (Section 4.1) and &lt;subject&gt;.&lt;organ&gt;.&lt;root&gt; for &quot;iqa&quot; (Section 5.1).  It is a name, not a host name, and is never resolved.</dd>
+        <dt>subject</dt>
+        <dd>The entity a URI names or is directed at.  It is a claim about which identity is of interest, not a proof of that identity.</dd>
+        <dt>organ</dt>
+        <dd>The segment that identifies the subject or answers for it: in &quot;rttp&quot;, a readable token (readable form of intent) or a fixed-width derived value (hash form); in &quot;iqa&quot;, one of three defined names (Section 5.1).</dd>
+        <dt>root</dt>
+        <dd>The root label of the &quot;iqa&quot; authority.  It is a name and is not resolved.</dd>
+        <dt>claim of intent</dt>
+        <dd>A statement that a subject intends an action.  It is a claim, not evidence, and establishes no identity by itself.</dd>
+        <dt>standing</dt>
+        <dd>The attestation answer an organ returns for a subject. The values it may take are defined by the reference specification <xref target="IQA-SPEC"/>, not here.  It carries the attestation algorithm, the standing vocabulary and the conformance material.</dd>
+        <dt>action</dt>
+        <dd>The optional final path segment naming what is claimed to be intended (&quot;rttp&quot;) or an operation requested of the organ (&quot;iqa&quot;).</dd>
+        <dt>ROUTE_SHARD</dt>
+        <dd>The 16-byte value derived from the &quot;rttp&quot; authority as specified in Section 4.4.</dd>
+        <dt>AID</dt>
+        <dd>A self-certifying subject identifier defined outside this document.  Nothing here depends on an AID registry or authority, and no assumption is made about its length or encoding beyond what Sections 4.2, 5.2 and 6 require.</dd>
+      </dl>
+    </section>
+  <section anchor="sect-3" title="The Shared Addressing Model">
+      <t>Both schemes defined in this document instantiate one addressing model, whose four properties are stated in Section 1 and made normative per scheme in Sections 4 and 5: the address is derived by computation rather than assigned; every segment of an authority is a name, never a host; a URI is a claim, never a proof; and both schemes fail closed.</t>
+      <t>The model is deliberately minimal: no discovery mechanism, no transport, no key directory, no authorisation decision, and no registry of any kind is defined.  What is defined is the grammar, the derivation, and the minimum client behaviour that make the two schemes safe to embed.</t>
+    </section>
+  <section anchor="sect-4" title="The rttp URI Scheme">
+    <section anchor="sect-4.1" title="Syntax">
+      <t>The general form of an rttp URI is:</t>
+      <artwork>
+rttp://&lt;intent&gt;.&lt;pillar&gt;.&lt;root&gt;[/&lt;action&gt;]
+      </artwork>
+      <t>The authority is exactly three dot-separated segments:</t>
+      <ul>
+        <li>intent: 8 lowercase hexadecimal digits (a derived value), or a readable operator-chosen label; both forms are opaque to a client.</li>
+        <li>pillar: an operator-chosen label.  No enumeration of pillar labels and no registry for them is defined.</li>
+        <li>root: an operator-chosen label matching 1*( %x61-7A / DIGIT / &quot;-&quot; ).</li>
+      </ul>
+      <t>The action, when present, is a single path segment: &quot;/&quot; 1*( %x61-7A / DIGIT / &quot;-&quot; ).</t>
+      <t>ABNF:</t>
+      <artwork>
+rttp-URI     = &quot;rttp://&quot; authority [ &quot;/&quot; action ]
+authority    = intent &quot;.&quot; pillar &quot;.&quot; root
+intent       = hash-intent / name-intent
+hash-intent  = 8 lowhex
+name-intent  = 1*( %x61-7A / DIGIT / &quot;-&quot; )
+pillar       = 1*( %x61-7A / DIGIT / &quot;-&quot; )
+root         = 1*( %x61-7A / DIGIT / &quot;-&quot; )
+action       = 1*( %x61-7A / DIGIT / &quot;-&quot; )
+lowhex       = %x30-39 / %x61-66
+      </artwork>
+      <t>The examples below use reserved names per <xref target="RFC2606"/>; operators use labels they control:</t>
+      <artwork>
+rttp://f3b2a1c4.pillar.example/vessel
+rttp://organ.pillar.example/verify
+rttp://f3b2a1c4.pillar.example
+      </artwork>
+    </section>
+    <section anchor="sect-4.2" title="Reserved Characters and Exclusions">
+      <t>These exclusions apply to both schemes.  Section 5.2 adds the ones specific to &quot;iqa&quot;.</t>
+      <ul>
+        <li>The canonical form is <strong>lowercase US-ASCII</strong>.  Uppercase is <strong>invalid input</strong>, not a formatting difference: a parser MUST NOT normalise it, because two distinct strings would then map onto one address.</li>
+        <li>., / and :// are the delimiters defined by these schemes.</li>
+        <li>Neither scheme defines <strong>userinfo, port, query or fragment</strong>.  A URI carrying any of them is not valid, and a fragment MUST NOT be used to address an action.  Credentials cannot appear in such a URI, and there is no field in which to exfiltrate data.</li>
+        <li>Percent-encoding follows Section 2.1 of <xref target="RFC3986"/>.  No component requires characters outside the unreserved set, so a canonical URI contains no percent-encoded octets; a parser MAY reject such input rather than normalising it.</li>
+        <li>There is <strong>no &quot;rttps&quot;</strong> scheme and no fallback.  A client that does not implement this scheme fails closed (Section 4.5).</li>
+      </ul>
+    </section>
+    <section anchor="sect-4.3" title="Default Operation">
+      <t>Dereferencing an rttp URI without an action requests the <strong>default operation</strong>: one single round-trip semantic request against the subject named by the authority.</t>
+      <t>The default operation is <strong>safe</strong> in the sense of Section 9.2.1 of <xref target="RFC9110"/>: it creates no obligations and mutates no state of the subject.</t>
+      <t>When an action is present, the default operation is not implied for it.  An action names <em>what</em> is claimed to be intended; the safety of a given action is not defined by this document, and a client MUST NOT infer safety from this section (Section 6).</t>
+    </section>
+    <section anchor="sect-4.4" title="The Address: ROUTE_SHARD Derivation">
+      <t>The routing address of an rttp URI is derived from the authority alone:</t>
+      <artwork>
+canonical_authority = intent &quot;.&quot; pillar &quot;.&quot; root
+                      (lowercase, US-ASCII)
+ROUTE_SHARD         = SHA-256(ASCII(canonical_authority))[0:16]
+      </artwork>
+      <t>The <strong>authority only</strong>: the scheme name, &quot;//&quot; and any action are excluded.</t>
+      <t>The derived address has four properties: it is <strong>deterministic</strong> (the same authority always yields the same address); it is <strong>pure computation</strong> (no DNS, no registry, no network access, no lookup service); it is <strong>one-way</strong> (the authority cannot be recovered from the address); and it is <strong>action-independent</strong> (different actions on one authority yield the same address).</t>
+      <t>The last property is why an action is not part of the addressing component: <strong>an address is <em>where</em>, not <em>what</em></strong>.  Were the action to participate in derivation, two actions on one subject would become two addresses, splitting one subject into several.</t>
+      <t>A client MUST NOT perform a lookup in order to use an rttp URI (Section 4.5).</t>
+    </section>
+    <section anchor="sect-4.5" title="Client Requirements">
+      <t>A client that handles an rttp or iqa URI (including a resolver page, a protocol handler, and a library that renders one) MUST satisfy the requirements below.  They follow from Section 6:</t>
+      <artwork>
+either URI may be supplied by an untrusted party, and what it
+names is a claim rather than a proof.  Section 5.5 adds the one
+requirement specific to &quot;iqa&quot;.
+      </artwork>
+      <section anchor="sect-4.5.1" title="No Navigation to the URI">
+      <t>A client MUST NOT use any component of an rttp or iqa URI as a navigation target.  A client that renders a link, redirect, or fetch derived from any such URI is an <strong>open redirect</strong> and is non-conformant; a client MAY navigate only to a destination that is fixed in advance by the client itself.</t>
+    </section>
+      <section anchor="sect-4.5.2" title="Scheme Prefix Check">
+      <t>A protocol handler MUST reject any input whose scheme is neither rttp nor iqa nor the exact scheme name under which that handler was itself registered; without this check it becomes a general-purpose launcher that any page can use to open an arbitrary URI of any scheme.</t>
+    </section>
+      <section anchor="sect-4.5.3" title="Consent, Never Silence">
+      <t>The ability to handle rttp or iqa URIs MUST NOT be acquired without an explicit action by the user, and a client MUST NOT simulate, pre-select, or otherwise bypass that consent.  Where the platform exposes the list of registered handlers, that list MUST NOT be exposed to the network.</t>
+    </section>
+    </section>
+    </section>
+  <section anchor="sect-5" title="The iqa URI Scheme">
+    <section anchor="sect-5.1" title="Syntax">
+      <t>The general form of an iqa URI is:</t>
+      <artwork>
+iqa://&lt;subject&gt;.&lt;organ&gt;.&lt;root&gt;[/&lt;action&gt;]
+      </artwork>
+      <t>The authority comprises exactly three dot-separated segments, in this order:</t>
+      <ul>
+        <li>subject: 8, 32 or 64 lowercase hexadecimal digits (a derived routing hash), or a readable label; both forms are opaque to a client.</li>
+        <li>organ: one of the three organ names, forge, tss or gateway.  This is a <strong>closed set</strong>; no other value is valid.</li>
+        <li>root: the root label of this scheme.  Like every other segment it is a name and is never resolved.</li>
+      </ul>
+      <t>The action, when present, is a single path segment and is one of the four operation names verify, audit, attest or revoke.  This is also a <strong>closed set</strong>.</t>
+      <t>ABNF:</t>
+      <artwork>
+iqa-URI       = &quot;iqa://&quot; iqa-authority [ &quot;/&quot; iqa-action ]
+iqa-authority = subject &quot;.&quot; organ &quot;.&quot; iqa-root
+subject       = hash-subject / name-subject
+hash-subject  = 8( iqa-lowhex ) / 32( iqa-lowhex ) / 64( iqa-lowhex )
+name-subject  = 1*( %x61-7A / DIGIT / &quot;-&quot; )
+organ         = &quot;forge&quot; / &quot;tss&quot; / &quot;gateway&quot;
+iqa-root      = 1*( %x61-7A / DIGIT / &quot;-&quot; )
+iqa-action    = &quot;verify&quot; / &quot;audit&quot; / &quot;attest&quot; / &quot;revoke&quot;
+iqa-lowhex    = DIGIT / %x61-66
+      </artwork>
+      <t>Examples (the examples use the root label of this specification and placeholder subjects):</t>
+      <artwork>
+iqa://3f9a1b2c.gateway.iqa (routing hash, standing read)
+iqa://0000004149434e531c5b21d80403358b.forge.iqa
+iqa://3f9a1b2c.tss.iqa/audit (explicit fidelity audit)
+iqa://master-authority.gateway.iqa/verify (readable label form)
+      </artwork>
+    </section>
+    <section anchor="sect-5.2" title="Reserved Characters and Exclusions">
+      <t>The exclusions of Section 4.2 apply to iqa URIs as they do to rttp URIs.  Two are specific to this scheme:</t>
+      <ul>
+        <li>There is <strong>no &quot;iqas&quot;</strong> scheme and no protocol fallback.  A client that does not implement this scheme fails closed (Section 5.5).</li>
+        <li>The hexadecimal subject form is a <strong>routing hint, not evidence</strong>. It carries no verification weight; identity is bound outside the URI and is never established by parsing one (Section 6).</li>
+      </ul>
+    </section>
+    <section anchor="sect-5.3" title="Default Operation">
+      <t>Dereferencing an iqa URI without an action requests the <strong>default operation</strong>: a standing read, returning the subject&#x27;s current attestation answer as reported by the named organ.</t>
+      <t>The default operation is <strong>safe</strong> in the sense of Section 9.2.1 of <xref target="RFC9110"/>: it creates no obligation, transfers no value, and mutates no state.</t>
+      <t>The following rule is normative:</t>
+      <t><strong>Dereferencing an iqa URI, by itself, MUST NOT transition any subject&#x27;s standing state.</strong></t>
+      <t>When an action is present, the default operation is not implied for it.  Which actions are safe is stated in Section 5.4; a client MUST NOT infer safety for an unrecognised verb (Section 6).</t>
+    </section>
+    <section anchor="sect-5.4" title="Action Safety Classes">
+      <t>The four defined actions, and the omitted-action form, have the following classes:</t>
+      <t>audit is not classified safe because the measurement it requests can itself change the outcome it measures.  audit, attest and revoke MUST be requested explicitly and MUST NOT be reachable by dereferencing a URI that omits the action.</t>
+      <table>
+        <thead>
+          <tr>
+            <th>Action</th>
+            <th>Semantics</th>
+            <th>Class</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>(omitted)</td>
+            <td>Read the current standing.</td>
+            <td><strong>SAFE</strong>, read-only</td>
+          </tr>
+          <tr>
+            <td>verify</td>
+            <td>Compare a presented seal against the subject.  No state is written.</td>
+            <td><strong>SAFE</strong>, read-only comparison</td>
+          </tr>
+          <tr>
+            <td>audit</td>
+            <td>Request a fidelity measurement of the subject&#x27;s execution.</td>
+            <td><strong>NOT SAFE</strong>, a failed measurement may change standing</td>
+          </tr>
+          <tr>
+            <td>attest</td>
+            <td>Request that a seal be issued for the subject.</td>
+            <td><strong>NOT SAFE</strong>, state transition</td>
+          </tr>
+          <tr>
+            <td>revoke</td>
+            <td>Withdraw the subject&#x27;s standing.</td>
+            <td><strong>NOT SAFE</strong>, state transition</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+    <section anchor="sect-5.5" title="Client Requirements">
+      <t>The client requirements of Section 4.5 apply to iqa URIs as they do to rttp URIs: no navigation to the URI, a scheme prefix check, and consent that is never silent.  One requirement is specific to this scheme.</t>
+      <section anchor="sect-5.5.1" title="Parsing Is Not Attestation">
+      <t>A client that displays a parsed or rendered iqa URI MUST NOT present the result as evidence of standing.  Reading the syntax establishes nothing about any subject; standing is established only by the answer of the named organ, under the rules of the reference specification <xref target="IQA-SPEC"/>.</t>
+    </section>
+    </section>
+    </section>
+  <section anchor="sect-6" title="Security Considerations">
+      <t>The security properties of the two schemes share one foundation, and the following statements apply to both of them.</t>
+      <ul>
+        <li><strong>No lookup.</strong>  Neither scheme resolves through DNS, and neither performs a lookup when a URI is used: there is no resolver to poison, no registration to hijack, and no query metadata to observe on a resolution path.</li>
+        <li><strong>No secrets in the URI.</strong>  Neither scheme defines userinfo, so credentials cannot be carried in one.  Operators and deployments MUST NOT place secrets in any component: a URI is expected to be logged, quoted, and rendered.</li>
+        <li><strong>Unknown actions carry unknown safety.</strong>  The safe default operations of Sections 4.3 and 5.3 apply to the omitted-action forms only.  An implementation MUST NOT infer safety for an unrecognised action verb; it MUST treat the verb as having unknown safety and either require explicit authorisation under the local security policy or reject it.</li>
+        <li><strong>No confidentiality, authentication, or transport security.</strong> Neither scheme protects a URI in transit, and neither turns a URI into a proof: signing is not encryption, and a URI is not a signature.</li>
+        <li><strong>Parsing establishes nothing.</strong>  Neither the syntax nor any component of a URI of either scheme is evidence about its subject, and a client MUST NOT present a parsed or rendered URI as if it were evidence (Sections 4.5 and 5.5).</li>
+      </ul>
+      <t>The scheme-specific considerations follow.</t>
+    <section anchor="sect-6.1" title="The rttp scheme">
+      <ul>
+        <li>An rttp URI is a <strong>claim of intent directed at a subject</strong>.  The derived address is an <strong>entry fingerprint, not a proof of identity</strong>.  Identity is carried by the subject&#x27;s AID, and any attestation of it is carried separately.</li>
+        <li>The authority is <strong>pseudonymous, not anonymous</strong>.  It is a stable name and will appear in logs, in caches, and in anything that quotes the URI.  Whether that name is linkable to a subject is a property of the operator&#x27;s naming choices, not of the scheme.</li>
+      </ul>
+    </section>
+    <section anchor="sect-6.2" title="The iqa scheme">
+      <ul>
+        <li>An iqa URI is a <strong>claim about the attestation standing of a named subject</strong>.  Neither the syntax nor any component of the URI is evidence of standing.</li>
+        <li><strong>Seal forgery.</strong>  Standing is carried by a keyed message authentication code over the subject&#x27;s identity material and its deployment parameters, not by the URI; no key material is ever present in an iqa URI.</li>
+        <li><strong>Subject spoofing.</strong>  A seal presented for one subject fails binding when replayed for another, because the binding covers hardware and deployment parameters of the subject; a client MUST NOT treat a syntactically valid subject as a verified one.</li>
+        <li><strong>Linkability and disclosure of interest.</strong>  An iqa URI names the subject being attested, so citing one discloses which identity is of interest, and querying several organs for the same subject is trivially correlatable.  <strong>This scheme cannot be used for anonymous reference.</strong>  Deployments SHOULD prefer the routing-hash form over readable labels, SHOULD NOT encode personal identifiers in the action, and SHOULD treat iqa URIs in logs as an identity assertion.</li>
+        <li><strong>Silence is not assent.</strong>  An endpoint that is unreachable, times out, or returns an error MUST NOT be read as affirmative standing: absence of evidence is not evidence of compliance.</li>
+        <li><strong>Downgrade and scheme confusion.</strong>  No &quot;iqas&quot; variant exists and no fallback is defined.  A client that does not implement this scheme MUST fail closed and MUST NOT silently rewrite an iqa URI as some other scheme.</li>
+        <li><strong>Detection of observers.</strong>  A measurement requested by the audit action compares observed execution timing against an expected path: execution slower than predicted is treated as evidence of an attached observer, and measurable deviation is itself the detector.  This is a property of the answering organ, not of the URI syntax.</li>
+        <li><strong>Replay across epochs.</strong>  Standing material is rotated on a defined cycle, so a previously valid answer can become invalid without any change to the URI; a client MUST NOT treat a cached answer as current indefinitely.</li>
+        <li><strong>Cryptographic suite.</strong>  The current construction uses a keyed symmetric hash rather than a public-key signature, and is therefore not directly affected by quantum algorithms that break factoring or discrete logarithms.</li>
+      </ul>
+    </section>
+    </section>
+  <section anchor="sect-7" title="Privacy Considerations">
+      <t>The privacy properties of the two schemes share one foundation: no component is defined for a query string, so neither scheme offers a channel for a page to smuggle unrelated data into a request, and using a URI of either scheme does not by itself cause network traffic to a third party; the authority is a stable pseudonym, expected to be logged, quoted and rendered, and readable labels are a naming choice rather than a scheme property.</t>
+      <t>A client that renders such a URI SHOULD avoid prefetching, handing the string to third-party services, or otherwise distributing it beyond what the user&#x27;s action requires.</t>
+      <t>For &quot;iqa&quot;, citing a URI also discloses which subject is of interest; the disclosure considerations of Section 6.2 apply.</t>
+    </section>
+  <section anchor="sect-8" title="Internationalization Considerations">
+      <t>The canonical form of a URI in either scheme is lowercase US-ASCII, and no international form is defined: a client MUST NOT map a Unicode label to its ASCII form (for example, by case folding or by applying an IDNA-style transformation) in order to accept it, and MUST NOT render such a URI as an IRI.  This is deliberate: with no host to resolve there is no need for a label-to-ASCII transformation, and permitting one would introduce a second way to write one address.</t>
+    </section>
+  <section anchor="sect-9" title="IANA Considerations">
+      <t>IANA is requested to register the two URI schemes below, &quot;rttp&quot; and &quot;iqa&quot;, in the &quot;Uniform Resource Identifier (URI) Schemes&quot; registry, following the template of Section 7.4 of <xref target="RFC7595"/> and the guidance of <xref target="RFC8126"/>.  The templates below are complete.  If this document is approved for publication as an RFC, IANA is requested to point both registry entries at that RFC.</t>
+    <section anchor="sect-9.1" title="The &quot;rttp&quot; URI Scheme">
+      <t>Scheme name:  rttp</t>
+      <t>Status:  Provisional</t>
+      <t>Applications/protocols that use this scheme name:  URIs of this scheme name a claim of intent directed at an identified subject. Applications include intent-addressed requests between autonomous software agents and the client-side handling of such URIs by protocol handlers in browsers and operating systems.  The scheme defines addressing only; it does not define a transport or a discovery mechanism.</t>
+      <t>Contact:  ShaoBao Li &lt;mailto:lee@rttp.com&gt;</t>
+      <t>Change controller:  RTTP.COM Organization</t>
+      <t>References:  This document, and AICENT-002, &quot;the rttp URI scheme&quot;, &lt;https://rttp.com/URI/&gt;.</t>
+      <t>Registered with CRI scheme number 27.</t>
+    </section>
+    <section anchor="sect-9.2" title="The &quot;iqa&quot; URI Scheme">
+      <t>Scheme name:  iqa</t>
+      <t>Status:  Provisional</t>
+      <t>Applications/protocols that use this scheme name:</t>
+      <artwork>
+   Subject-attestation references: an iqa URI names the attestation
+   standing of a subject as reported by one of three named authority
+   organs, without carrying the underlying cryptographic proof.  It
+   is used by the reference implementations and by tools that cite an
+   attestation in a document, a configuration file or a log.  The
+   scheme defines addressing and client behaviour only; it does not
+   define a transport, a discovery mechanism, or the attestation
+   algorithm.
+      </artwork>
+      <t>Contact:  ShaoBao Li &lt;mailto:lee@iqa.org&gt;</t>
+      <t>Change controller:  IQA.ORG Organization</t>
+      <t>References:  This document, and AICENT-009, &quot;Identity Quality Assurance, the iqa URI scheme specification&quot;, &lt;https://iqa.org/URI/&gt;.</t>
+      <t>Submitted for registration; the scheme name is approved and the CRI number is in expert review.</t>
+    </section>
+    </section>
+  <section anchor="sect-10" title="Acknowledgements">
+      <t>The author thanks those who commented on earlier revisions of this document for their attention to the client-behaviour requirements, which are the part of this specification most likely to be misimplemented.</t>
+    </section>
+  </middle>
+  <back>
+  <references>
+    <name>Normative References</name>
+      <reference anchor="RFC2119" target="https://www.rfc-editor.org/info/rfc2119">
+        <front>
+          <title>Key words for use in RFCs to Indicate Requirement Levels</title>
+          <author fullname="S. Bradner" initials="S." surname="Bradner"/>
+          <date year="1997" month="March"/>
+        </front>
+        <seriesInfo name="BCP" value="14"/>
+        <seriesInfo name="RFC" value="2119"/>
+        <seriesInfo name="DOI" value="10.17487/RFC2119"/>
+      </reference>
+      <reference anchor="RFC3986" target="https://www.rfc-editor.org/info/rfc3986">
+        <front>
+          <title>Uniform Resource Identifier (URI): Generic Syntax</title>
+          <author fullname="T. Berners-Lee" initials="T." surname="Berners-Lee"/>
+          <author fullname="R. Fielding" initials="R." surname="Fielding"/>
+          <author fullname="L. Masinter" initials="L." surname="Masinter"/>
+          <date year="2005" month="January"/>
+        </front>
+        <seriesInfo name="STD" value="66"/>
+        <seriesInfo name="RFC" value="3986"/>
+        <seriesInfo name="DOI" value="10.17487/RFC3986"/>
+      </reference>
+      <reference anchor="RFC5234" target="https://www.rfc-editor.org/info/rfc5234">
+        <front>
+          <title>Augmented BNF for Syntax Specifications: ABNF</title>
+          <author fullname="D. Crocker" initials="D." surname="Crocker"/>
+          <author fullname="P. Overell" initials="P." surname="Overell"/>
+          <date year="2008" month="January"/>
+        </front>
+        <seriesInfo name="STD" value="68"/>
+        <seriesInfo name="RFC" value="5234"/>
+        <seriesInfo name="DOI" value="10.17487/RFC5234"/>
+      </reference>
+      <reference anchor="RFC7595" target="https://www.rfc-editor.org/info/rfc7595">
+        <front>
+          <title>Guidelines and Registration Procedures for URI Schemes</title>
+          <author fullname="D. Thaler" initials="D." surname="Thaler"/>
+          <author fullname="T. Hansen" initials="T." surname="Hansen"/>
+          <author fullname="T. Hardie" initials="T." surname="Hardie"/>
+          <date year="2015" month="June"/>
+        </front>
+        <seriesInfo name="BCP" value="35"/>
+        <seriesInfo name="RFC" value="7595"/>
+        <seriesInfo name="DOI" value="10.17487/RFC7595"/>
+      </reference>
+      <reference anchor="RFC8174" target="https://www.rfc-editor.org/info/rfc8174">
+        <front>
+          <title>Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words</title>
+          <author fullname="B. Leiba" initials="B." surname="Leiba"/>
+          <date year="2017" month="May"/>
+        </front>
+        <seriesInfo name="BCP" value="14"/>
+        <seriesInfo name="RFC" value="8174"/>
+        <seriesInfo name="DOI" value="10.17487/RFC8174"/>
+      </reference>
+      <reference anchor="RFC9110" target="https://www.rfc-editor.org/info/rfc9110">
+        <front>
+          <title>HTTP Semantics</title>
+          <author fullname="R. Fielding" initials="R." surname="Fielding"/>
+          <author fullname="M. Nottingham" initials="M." surname="Nottingham"/>
+          <author fullname="J. Reschke" initials="J." surname="Reschke"/>
+          <date year="2022" month="June"/>
+        </front>
+        <seriesInfo name="STD" value="97"/>
+        <seriesInfo name="RFC" value="9110"/>
+        <seriesInfo name="DOI" value="10.17487/RFC9110"/>
+      </reference>
+  </references>
+  <references>
+    <name>Informative References</name>
+      <reference anchor="IQA-SPEC" target="https://iqa.org/URI/">
+        <front>
+          <title>Identity Quality Assurance, the iqa URI scheme specification</title>
+          <author fullname="S. Li" initials="S." surname="Li"/>
+          <date year="2026" month="September"/>
+        </front>
+      </reference>
+      <reference anchor="RFC2606" target="https://www.rfc-editor.org/info/rfc2606">
+        <front>
+          <title>Reserved Top Level DNS Names</title>
+          <author fullname="D. Eastlake 3rd" initials="D." surname="Eastlake 3rd"/>
+          <author fullname="A. Panitz" initials="A." surname="Panitz"/>
+          <date year="1999" month="June"/>
+        </front>
+        <seriesInfo name="BCP" value="32"/>
+        <seriesInfo name="RFC" value="2606"/>
+        <seriesInfo name="DOI" value="10.17487/RFC2606"/>
+      </reference>
+      <reference anchor="RFC8126" target="https://www.rfc-editor.org/info/rfc8126">
+        <front>
+          <title>Guidelines for Writing an IANA Considerations Section in RFCs</title>
+          <author fullname="M. Cotton" initials="M." surname="Cotton"/>
+          <author fullname="B. Leiba" initials="B." surname="Leiba"/>
+          <author fullname="T. Narten" initials="T." surname="Narten"/>
+          <date year="2017" month="June"/>
+        </front>
+        <seriesInfo name="BCP" value="26"/>
+        <seriesInfo name="RFC" value="8126"/>
+        <seriesInfo name="DOI" value="10.17487/RFC8126"/>
+      </reference>
+  </references>
+  </back>
+</rfc>
